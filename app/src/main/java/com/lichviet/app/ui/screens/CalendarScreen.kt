@@ -34,7 +34,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-private enum class CalendarViewMode { MONTH, WEEK, DAY }
+private enum class CalendarViewMode { DAY, WEEK, MONTH }
 
 @Composable
 fun CalendarScreen(
@@ -49,7 +49,8 @@ fun CalendarScreen(
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit
 ) {
-    var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
+    // Mặc định mở ở chế độ xem Tờ lịch Ngày
+    var viewMode by remember { mutableStateOf(CalendarViewMode.DAY) }
     var cursorDate by remember { mutableStateOf(selectedDate) }
     var newTaskText by remember { mutableStateOf("") }
     val today = remember { LocalDate.now() }
@@ -89,94 +90,225 @@ fun CalendarScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
-        // View mode switcher + navigation card
+        // Mode Switcher Bar: Ngày (Mặc định) | Tuần | Tháng
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = {
-                                val next = when (viewMode) {
-                                    CalendarViewMode.MONTH -> cursorDate.minusMonths(1)
-                                    CalendarViewMode.WEEK -> cursorDate.minusWeeks(1)
-                                    CalendarViewMode.DAY -> selectedDate.minusDays(1)
-                                }
-                                cursorDate = next
-                                if (viewMode == CalendarViewMode.DAY) onSelectDate(next)
-                            }) {
-                                Icon(Icons.Default.ChevronLeft, contentDescription = "Trước")
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = viewMode == CalendarViewMode.DAY,
+                        onClick = { viewMode = CalendarViewMode.DAY },
+                        label = { Text("Ngày", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = viewMode == CalendarViewMode.WEEK,
+                        onClick = { viewMode = CalendarViewMode.WEEK },
+                        label = { Text("Tuần", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = viewMode == CalendarViewMode.MONTH,
+                        onClick = { viewMode = CalendarViewMode.MONTH },
+                        label = { Text("Tháng", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // ==================== CHẾ ĐỘ XEM TỜ LỊCH NGÀY (MẶC ĐỊNH) ====================
+        if (viewMode == CalendarViewMode.DAY) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Gáy tờ lịch truyền thống
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(themeSpec.accent)
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            IconButton(onClick = { onSelectDate(selectedDate.minusDays(1)) }) {
+                                Icon(Icons.Default.ChevronLeft, contentDescription = "Ngày trước", tint = Color.White)
                             }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "THÁNG ${selectedDate.monthValue} • NĂM ${selectedDate.year}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                )
+                                if (selectedDate != today) {
+                                    Text(
+                                        text = "Chạm để về Hôm nay",
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.clickable { onSelectDate(today) }
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { onSelectDate(selectedDate.plusDays(1)) }) {
+                                Icon(Icons.Default.ChevronRight, contentDescription = "Ngày sau", tint = Color.White)
+                            }
+                        }
+
+                        // Thân tờ lịch: Số ngày Dương lớn + Thứ
+                        val isSunday = selectedDate.dayOfWeek == DayOfWeek.SUNDAY
+                        val isSaturday = selectedDate.dayOfWeek == DayOfWeek.SATURDAY
+                        val dayColor = when {
+                            isSunday -> Color(0xFFDC2626)
+                            isSaturday -> Color(0xFF0284C7)
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 18.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
-                                text = when (viewMode) {
-                                    CalendarViewMode.MONTH -> "Tháng ${cursorDate.monthValue}/${cursorDate.year}"
-                                    CalendarViewMode.WEEK -> {
+                                text = "%02d".format(selectedDate.dayOfMonth),
+                                fontSize = 76.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 80.sp,
+                                color = dayColor
+                            )
+                            Text(
+                                text = LunarCalendar.weekdayVi(selectedDate).uppercase(),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = dayColor
+                            )
+                            if (selectedDate == today) {
+                                Spacer(Modifier.height(4.dp))
+                                Surface(shape = RoundedCornerShape(20.dp), color = themeSpec.accent.copy(alpha = 0.14f)) {
+                                    Text(
+                                        "Hôm nay",
+                                        color = themeSpec.accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            if (dayHolidays.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = dayHolidays.joinToString(" • ") { "${it.icon} ${it.name}" },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFDC2626),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = Color(0xFFE2E8F0))
+
+                        // Chân tờ lịch: 2 cột Âm lịch & Can Chi / Tiết khí
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("ÂM LỊCH", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                                Text(
+                                    text = "%02d/%02d%s".format(
+                                        selectedLunar.day,
+                                        selectedLunar.month,
+                                        if (selectedLunar.isLeap) "N" else ""
+                                    ),
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFDC2626)
+                                )
+                                Text("Năm ${canChi.year}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(58.dp)
+                                    .background(Color(0xFFE2E8F0))
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1.3f).padding(start = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text("Ngày ${canChi.day}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Tháng ${canChi.month}", fontSize = 12.sp, color = Color(0xFF64748B))
+                                Text(
+                                    text = "Tiết: $solarTerm" + if (isTermStart) " (Khởi tiết)" else "",
+                                    fontSize = 12.sp,
+                                    color = themeSpec.accent,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // ==================== CHẾ ĐỘ XEM TUẦN / THÁNG ====================
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    cursorDate = if (viewMode == CalendarViewMode.WEEK) cursorDate.minusWeeks(1) else cursorDate.minusMonths(1)
+                                }) {
+                                    Icon(Icons.Default.ChevronLeft, contentDescription = "Trước")
+                                }
+                                Text(
+                                    text = if (viewMode == CalendarViewMode.WEEK) {
                                         val m = cursorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                                         val s = m.plusDays(6)
                                         "%02d/%02d - %02d/%02d".format(m.dayOfMonth, m.monthValue, s.dayOfMonth, s.monthValue)
-                                    }
-                                    CalendarViewMode.DAY -> "%02d/%02d/%04d".format(selectedDate.dayOfMonth, selectedDate.monthValue, selectedDate.year)
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            IconButton(onClick = {
-                                val next = when (viewMode) {
-                                    CalendarViewMode.MONTH -> cursorDate.plusMonths(1)
-                                    CalendarViewMode.WEEK -> cursorDate.plusWeeks(1)
-                                    CalendarViewMode.DAY -> selectedDate.plusDays(1)
+                                    } else {
+                                        "Tháng ${cursorDate.monthValue}/${cursorDate.year}"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                IconButton(onClick = {
+                                    cursorDate = if (viewMode == CalendarViewMode.WEEK) cursorDate.plusWeeks(1) else cursorDate.plusMonths(1)
+                                }) {
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "Sau")
                                 }
-                                cursorDate = next
-                                if (viewMode == CalendarViewMode.DAY) onSelectDate(next)
-                            }) {
-                                Icon(Icons.Default.ChevronRight, contentDescription = "Sau")
+                            }
+                            TextButton(onClick = { cursorDate = today; onSelectDate(today) }) {
+                                Text("Hôm nay", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
-                        TextButton(
-                            onClick = {
-                                cursorDate = today
-                                onSelectDate(today)
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text("Hôm nay", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    // 3-Way Toggle: Tháng | Tuần | Ngày (Chi tiết)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = viewMode == CalendarViewMode.MONTH,
-                            onClick = { viewMode = CalendarViewMode.MONTH },
-                            label = { Text("Tháng", fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = viewMode == CalendarViewMode.WEEK,
-                            onClick = { viewMode = CalendarViewMode.WEEK },
-                            label = { Text("Tuần", fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = viewMode == CalendarViewMode.DAY,
-                            onClick = { viewMode = CalendarViewMode.DAY },
-                            label = { Text("Chi tiết ngày", fontSize = 12.sp) },
-                            modifier = Modifier.weight(1.3f)
-                        )
-                    }
-
-                    if (viewMode != CalendarViewMode.DAY) {
-                        Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
                             listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN").forEachIndexed { idx, label ->
                                 Text(
@@ -264,125 +396,24 @@ fun CalendarScreen(
             }
         }
 
-        // Rich Day Detail Panel (Full Hero when in DAY mode, compact card below grid otherwise)
+        // ==================== GIỜ HOÀNG ĐẠO & NHẮC NHỞ TRONG NGÀY ====================
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (viewMode == CalendarViewMode.DAY) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(LunarCalendar.weekdayVi(selectedDate).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeSpec.accent)
-                                Text(
-                                    "%02d".format(selectedDate.dayOfMonth),
-                                    fontSize = 48.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text("Tháng ${selectedDate.monthValue} năm ${selectedDate.year}", fontSize = 13.sp, color = Color(0xFF64748B))
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.End) {
-                                    Text("ÂM LỊCH", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
-                                    Text(
-                                        "%02d/%02d%s".format(selectedLunar.day, selectedLunar.month, if (selectedLunar.isLeap) "N" else ""),
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFFB91C1C)
-                                    )
-                                    Text("Năm ${canChi.year}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "${LunarCalendar.weekdayVi(selectedDate)}, %02d/%02d/%04d".format(
-                                        selectedDate.dayOfMonth, selectedDate.monthValue, selectedDate.year
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    "Âm lịch: %02d/%02d%s/%04d".format(
-                                        selectedLunar.day, selectedLunar.month,
-                                        if (selectedLunar.isLeap) " (nhuận)" else "",
-                                        selectedLunar.year
-                                    ),
-                                    color = Color(0xFFEF4444),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            TextButton(onClick = { viewMode = CalendarViewMode.DAY }) {
-                                Text("Xem đầy đủ →", fontSize = 12.sp)
-                            }
-                        }
-                    }
-
-                    // Can Chi & 24 Tiết khí
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Can Chi: Năm ${canChi.year} • Tháng ${canChi.month} • Ngày ${canChi.day}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                text = "Tiết khí: $solarTerm" + if (isTermStart) " (Khởi tiết hôm nay)" else "",
-                                fontSize = 12.sp,
-                                color = themeSpec.accent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    // Giờ Hoàng Đạo
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("✨ Giờ Hoàng Đạo trong ngày:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("✨ Giờ Hoàng Đạo trong ngày:", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         Text(hoangDaoHours.joinToString("  •  "), fontSize = 11.5.sp, color = Color(0xFF64748B))
                     }
 
-                    // Holidays
-                    dayHolidays.forEach { h ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFFEF2F2))
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(h.icon, fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(h.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF991B1B))
-                                Text(if (h.isLunar) "Sự kiện Âm lịch" else "Sự kiện Dương lịch", fontSize = 11.sp, color = Color(0xFFB91C1C))
-                            }
-                        }
-                    }
-
-                    // Reminders Header + Quick Add
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Nhắc nhở (${dayReminders.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Nhắc nhở (${dayReminders.size})", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         Button(
                             onClick = { onQuickAddReminder(selectedDate) },
                             shape = RoundedCornerShape(10.dp),
@@ -435,14 +466,14 @@ fun CalendarScreen(
             }
         }
 
-        // Day Checklist (To-do) Card
+        // ==================== CHECKLIST VIỆC CẦN LÀM TRONG NGÀY ====================
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("✅ Việc cần làm trong ngày (${tasksForDay.count { it.isDone }}/${tasksForDay.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("✅ Việc cần làm (${tasksForDay.count { it.isDone }}/${tasksForDay.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = newTaskText,

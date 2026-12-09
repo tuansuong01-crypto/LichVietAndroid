@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.HourglassTop
@@ -43,6 +44,7 @@ import com.lichviet.app.ui.dialogs.SettingsDialog
 import com.lichviet.app.ui.dialogs.ThemePickerDialog
 import com.lichviet.app.ui.screens.CalendarScreen
 import com.lichviet.app.ui.screens.CountdownScreen
+import com.lichviet.app.ui.screens.FengShuiScreen
 import com.lichviet.app.ui.screens.PinLockScreen
 import com.lichviet.app.ui.screens.RemindersScreen
 import com.lichviet.app.ui.screens.ToolsScreen
@@ -304,14 +306,20 @@ fun LichVietAppRoot(
                     NavigationBarItem(
                         selected = activeTab == 2,
                         onClick = { activeTab = 2 },
-                        icon = { Icon(Icons.Default.Explore, contentDescription = null) },
-                        label = { Text("Tra cứu") }
+                        icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                        label = { Text("Phong thủy", fontSize = 10.sp, maxLines = 1) }
                     )
                     NavigationBarItem(
                         selected = activeTab == 3,
                         onClick = { activeTab = 3 },
+                        icon = { Icon(Icons.Default.Explore, contentDescription = null) },
+                        label = { Text("Tra cứu", fontSize = 10.sp, maxLines = 1) }
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 4,
+                        onClick = { activeTab = 4 },
                         icon = { Icon(Icons.Default.HourglassTop, contentDescription = null) },
-                        label = { Text("Đếm ngược") }
+                        label = { Text("Đếm ngược", fontSize = 10.sp, maxLines = 1) }
                     )
                 }
             }
@@ -358,8 +366,15 @@ fun LichVietAppRoot(
                         onExportIcs = { exportIcsLauncher.launch("lich-viet-${today}.ics") },
                         onExportJson = { exportJsonLauncher.launch("lich-viet-backup-${today}.json") }
                     )
-                    2 -> ToolsScreen()
-                    3 -> CountdownScreen(
+                    2 -> FengShuiScreen(
+                        selectedDate = selectedDate,
+                        onJumpToDate = { dt ->
+                            selectedDate = dt
+                            activeTab = 0
+                        }
+                    )
+                    3 -> ToolsScreen()
+                    4 -> CountdownScreen(
                         customCountdowns = countdowns,
                         onAddClick = { showAddCountdown = true },
                         onDeleteCustom = { id ->
