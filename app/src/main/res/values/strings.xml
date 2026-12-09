@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Lịch Việt Cá Nhân</string>
+    <string name="widget_name">Icon Lịch động (1×1)</string>
+    <string name="widget_agenda_name">Lịch hôm nay &amp; Nhắc nhở (4×2)</string>
+    <string name="widget_month_name">Lịch tháng &amp; Sự kiện (4×4)</string>
+</resources>

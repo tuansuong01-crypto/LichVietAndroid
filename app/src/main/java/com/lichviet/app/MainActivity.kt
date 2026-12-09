@@ -1,0 +1,437 @@
+package com.lichviet.app
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.lichviet.app.core.LunarCalendar
+import com.lichviet.app.core.VietnamHolidays
+import com.lichviet.app.data.DayTask
+import com.lichviet.app.data.IcsManager
+import com.lichviet.app.data.ReminderRepository
+import com.lichviet.app.ui.dialogs.AddCountdownDialog
+import com.lichviet.app.ui.dialogs.AddReminderDialog
+import com.lichviet.app.ui.dialogs.SettingsDialog
+import com.lichviet.app.ui.dialogs.ThemePickerDialog
+import com.lichviet.app.ui.screens.CalendarScreen
+import com.lichviet.app.ui.screens.CountdownScreen
+import com.lichviet.app.ui.screens.PinLockScreen
+import com.lichviet.app.ui.screens.RemindersScreen
+import com.lichviet.app.ui.screens.ToolsScreen
+import com.lichviet.app.ui.theme.LichVietTheme
+import com.lichviet.app.ui.theme.ThemeCatalog
+import com.lichviet.app.widget.WidgetUpdater
+import java.time.LocalDate
+
+class MainActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WidgetUpdater.updateAll(this)
+        setContent {
+            LichVietAppRoot(
+                onTriggerBiometric = { onSuccess -> launchBiometricPrompt(onSuccess) }
+            )
+        }
+    }
+
+    private fun launchBiometricPrompt(onSuccess: () -> Unit) {
+        val manager = BiometricManager.from(this)
+        val canAuth = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) return
+
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                onSuccess()
+            }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Mở khóa Lịch Việt Cá Nhân")
+            .setSubtitle("Xác thực vân tay hoặc khuôn mặt")
+            .setNegativeButtonText("Dùng mã PIN")
+            .build()
+        prompt.authenticate(info)
+    }
+}
+
+@Composable
+fun LichVietAppRoot(
+    onTriggerBiometric: (onSuccess: () -> Unit) -> Unit
+) {
+    val context = LocalContext.current
+    val repo = remember { ReminderRepository(context) }
+
+    var settings by remember { mutableStateOf(repo.loadSettings()) }
+    var isUnlocked by remember { mutableStateOf(!settings.pinLockEnabled || settings.pinCode.length < 4) }
+
+    var activeTab by remember { mutableIntStateOf(0) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var reminders by remember { mutableStateOf(repo.loadReminders()) }
+    var countdowns by remember { mutableStateOf(repo.loadCountdowns()) }
+    var dayTasks by remember { mutableStateOf(repo.loadDayTasks()) }
+
+    var showAddReminder by remember { mutableStateOf(false) }
+    var showAddCountdown by remember { mutableStateOf(false) }
+    var showThemePicker by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+
+    val themeSpec = remember(settings.themePref, selectedDate) { ThemeCatalog.resolve(settings.themePref, selectedDate) }
+    val today = remember { LocalDate.now() }
+    val todayLunar = remember(today) { LunarCalendar.solarToLunar(today) }
+    val todayCanChi = remember(today, todayLunar) { LunarCalendar.getCanChi(today, todayLunar) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (text.trimStart().startsWith("{")) {
+                val backup = repo.parseJsonBackup(text)
+                if (backup != null) {
+                    reminders = backup.reminders + reminders
+                    countdowns = backup.customCountdowns + countdowns
+                    dayTasks = backup.dayTasks + dayTasks
+                    repo.saveReminders(reminders)
+                    repo.saveCountdowns(countdowns)
+                    repo.saveDayTasks(dayTasks)
+                    WidgetUpdater.updateAll(context)
+                    Toast.makeText(context, "Đã nhập ${backup.reminders.size} nhắc nhở từ JSON", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                val imported = IcsManager.parseFromIcs(text)
+                reminders = imported + reminders
+                repo.saveReminders(reminders)
+                WidgetUpdater.updateAll(context)
+                Toast.makeText(context, "Đã nhập ${imported.size} sự kiện từ file .ICS", Toast.LENGTH_SHORT).show()
+            }
+        }.onFailure {
+            Toast.makeText(context, "Không thể đọc file đã chọn", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val exportIcsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use {
+                it.write(IcsManager.exportToIcs(reminders).toByteArray())
+            }
+            Toast.makeText(context, "Đã xuất file lịch .ICS thành công", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use {
+                it.write(repo.toJsonBackup(reminders, countdowns, dayTasks).toByteArray())
+            }
+            Toast.makeText(context, "Đã xuất sao lưu .JSON thành công", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val nextHolidayBanner = remember(today) {
+        (0L..45L).firstNotNullOfOrNull { offset ->
+            val d = today.plusDays(offset)
+            val hol = VietnamHolidays.getHolidaysForDate(d).firstOrNull()
+            if (hol != null) Triple(hol, d, offset) else null
+        }
+    }
+
+    LichVietTheme(
+        spec = themeSpec,
+        darkModePref = settings.darkMode,
+        largeText = settings.largeText
+    ) {
+        if (!isUnlocked) {
+            PinLockScreen(
+                expectedPin = settings.pinCode,
+                biometricEnabled = settings.biometricEnabled,
+                onRequestBiometric = { onTriggerBiometric { isUnlocked = true } },
+                onUnlocked = { isUnlocked = true }
+            )
+            return@LichVietTheme
+        }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                        .background(Brush.linearGradient(listOf(themeSpec.headerStart, themeSpec.headerEnd)))
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color.White),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(themeSpec.accent)
+                                        .padding(vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        LunarCalendar.weekdayVi(today).uppercase(),
+                                        color = Color.White,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("%02d".format(today.dayOfMonth), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF0F172A))
+                                    Text("THG ${today.monthValue}", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Lịch Việt Cá Nhân ${themeSpec.motif}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    "${LunarCalendar.weekdayVi(today)}, %02d/%02d/%04d".format(today.dayOfMonth, today.monthValue, today.year),
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    "Âm: %02d/%02d năm ${todayCanChi.year}".format(todayLunar.day, todayLunar.month),
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        Row {
+                            IconButton(onClick = { showThemePicker = true }) {
+                                Icon(Icons.Default.Palette, contentDescription = "Chủ đề", tint = Color.White)
+                            }
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(Icons.Default.Settings, contentDescription = "Cài đặt", tint = Color.White)
+                            }
+                        }
+                    }
+
+                    if (nextHolidayBanner != null) {
+                        val (hol, date, offset) = nextHolidayBanner
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(hol.icon, fontSize = 18.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(hol.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(
+                                        if (offset == 0L) "Diễn ra hôm nay" else "Còn $offset ngày nữa (%02d/%02d)".format(date.dayOfMonth, date.monthValue),
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBarItem(
+                        selected = activeTab == 0,
+                        onClick = { activeTab = 0 },
+                        icon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        label = { Text("Lịch") }
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 1,
+                        onClick = { activeTab = 1 },
+                        icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                        label = { Text("Nhắc nhở") }
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 2,
+                        onClick = { activeTab = 2 },
+                        icon = { Icon(Icons.Default.Explore, contentDescription = null) },
+                        label = { Text("Tra cứu") }
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 3,
+                        onClick = { activeTab = 3 },
+                        icon = { Icon(Icons.Default.HourglassTop, contentDescription = null) },
+                        label = { Text("Đếm ngược") }
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                when (activeTab) {
+                    0 -> CalendarScreen(
+                        selectedDate = selectedDate,
+                        onSelectDate = { selectedDate = it },
+                        reminders = reminders,
+                        dayTasks = dayTasks,
+                        themeSpec = themeSpec,
+                        onQuickAddReminder = {
+                            selectedDate = it
+                            showAddReminder = true
+                        },
+                        onDeleteReminder = { id ->
+                            reminders = reminders.filterNot { it.id == id }
+                            repo.saveReminders(reminders)
+                            WidgetUpdater.updateAll(context)
+                        },
+                        onAddTask = { dt, txt ->
+                            dayTasks = listOf(DayTask("task-${System.currentTimeMillis()}", dt.toString(), txt)) + dayTasks
+                            repo.saveDayTasks(dayTasks)
+                        },
+                        onToggleTask = { id ->
+                            dayTasks = dayTasks.map { if (it.id == id) it.copy(isDone = !it.isDone) else it }
+                            repo.saveDayTasks(dayTasks)
+                        },
+                        onDeleteTask = { id ->
+                            dayTasks = dayTasks.filterNot { it.id == id }
+                            repo.saveDayTasks(dayTasks)
+                        }
+                    )
+                    1 -> RemindersScreen(
+                        reminders = reminders,
+                        onAddClick = { showAddReminder = true },
+                        onDelete = { id ->
+                            reminders = reminders.filterNot { it.id == id }
+                            repo.saveReminders(reminders)
+                            WidgetUpdater.updateAll(context)
+                        },
+                        onImportFile = { importLauncher.launch(arrayOf("text/calendar", "application/json", "*/*")) },
+                        onExportIcs = { exportIcsLauncher.launch("lich-viet-${today}.ics") },
+                        onExportJson = { exportJsonLauncher.launch("lich-viet-backup-${today}.json") }
+                    )
+                    2 -> ToolsScreen()
+                    3 -> CountdownScreen(
+                        customCountdowns = countdowns,
+                        onAddClick = { showAddCountdown = true },
+                        onDeleteCustom = { id ->
+                            countdowns = countdowns.filterNot { it.id == id }
+                            repo.saveCountdowns(countdowns)
+                        }
+                    )
+                }
+            }
+        }
+
+        if (showAddReminder) {
+            AddReminderDialog(
+                initialDate = selectedDate,
+                onDismiss = { showAddReminder = false },
+                onSave = { rem ->
+                    reminders = listOf(rem) + reminders
+                    repo.saveReminders(reminders)
+                    WidgetUpdater.updateAll(context)
+                    showAddReminder = false
+                }
+            )
+        }
+
+        if (showAddCountdown) {
+            AddCountdownDialog(
+                onDismiss = { showAddCountdown = false },
+                onSave = { cd ->
+                    countdowns = listOf(cd) + countdowns
+                    repo.saveCountdowns(countdowns)
+                    showAddCountdown = false
+                }
+            )
+        }
+
+        if (showThemePicker) {
+            ThemePickerDialog(
+                currentPref = settings.themePref,
+                onSelect = {
+                    settings = settings.copy(themePref = it)
+                    repo.saveSettings(settings)
+                    showThemePicker = false
+                },
+                onDismiss = { showThemePicker = false }
+            )
+        }
+
+        if (showSettings) {
+            SettingsDialog(
+                settings = settings,
+                onUpdate = { updated ->
+                    settings = updated
+                    repo.saveSettings(updated)
+                    Toast.makeText(context, "Đã lưu cài đặt", Toast.LENGTH_SHORT).show()
+                },
+                onRestoreAutoBackup = {
+                    val restored = repo.restoreFromAutoBackup()
+                    if (restored != null) {
+                        reminders = restored.reminders
+                        countdowns = restored.customCountdowns
+                        dayTasks = restored.dayTasks
+                        repo.saveReminders(reminders)
+                        repo.saveCountdowns(countdowns)
+                        repo.saveDayTasks(dayTasks)
+                        WidgetUpdater.updateAll(context)
+                        Toast.makeText(context, "Đã khôi phục ${reminders.size} nhắc nhở", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Chưa có bản sao lưu tự động nào", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onDismiss = { showSettings = false }
+            )
+        }
+    }
+}
