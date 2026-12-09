@@ -208,7 +208,8 @@ fun LichVietAppRoot(
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Column(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .width(54.dp)
+                                    .height(60.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(Color.White),
                                 horizontalAlignment = Alignment.CenterHorizontally
@@ -232,8 +233,8 @@ fun LichVietAppRoot(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Text("%02d".format(today.dayOfMonth), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF0F172A))
-                                    Text("THG ${today.monthValue}", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                    Text("%02d".format(today.dayOfMonth), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 19.sp, color = Color(0xFF0F172A))
+                                    Text("THG ${today.monthValue}", fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
