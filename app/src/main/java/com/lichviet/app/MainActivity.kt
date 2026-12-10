@@ -41,6 +41,10 @@ import com.lichviet.app.data.ReminderRepository
 import com.lichviet.app.ui.dialogs.AddCountdownDialog
 import com.lichviet.app.ui.dialogs.AddReminderDialog
 import com.lichviet.app.ui.dialogs.SettingsDialog
+import kotlinx.coroutines.launch
+import com.lichviet.app.ui.dialogs.WeatherLocationDialog
+import com.lichviet.app.core.WeatherService
+import com.lichviet.app.core.WeatherInfo
 import com.lichviet.app.ui.dialogs.ThemePickerDialog
 import com.lichviet.app.ui.screens.CalendarScreen
 import com.lichviet.app.ui.screens.CalendarViewMode
@@ -107,6 +111,26 @@ fun LichVietAppRoot(
     var showAddCountdown by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWeatherLocation by remember { mutableStateOf(false) }
+    var weatherInfo by remember { mutableStateOf<WeatherInfo?>(null) }
+    var weatherLoading by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(settings.weatherEnabled, settings.weatherLat, settings.weatherLon, settings.weatherLocationName) {
+        if (settings.weatherEnabled) {
+            weatherLoading = true
+            weatherInfo = WeatherService.fetchCurrentWeather(
+                context = context,
+                lat = settings.weatherLat,
+                lon = settings.weatherLon,
+                locationName = settings.weatherLocationName,
+                forceRefresh = false
+            )
+            weatherLoading = false
+        } else {
+            weatherInfo = null
+        }
+    }
 
     val themeSpec = remember(settings.themePref, selectedDate) { ThemeCatalog.resolve(settings.themePref, selectedDate) }
     val today = remember { LocalDate.now() }
@@ -371,6 +395,24 @@ fun LichVietAppRoot(
                         reminders = reminders,
                         dayTasks = dayTasks,
                         themeSpec = themeSpec,
+                        weatherEnabled = settings.weatherEnabled,
+                        weatherLocationName = settings.weatherLocationName,
+                        weatherInfo = weatherInfo,
+                        weatherLoading = weatherLoading,
+                        onRefreshWeather = {
+                            coroutineScope.launch {
+                                weatherLoading = true
+                                weatherInfo = WeatherService.fetchCurrentWeather(
+                                    context = context,
+                                    lat = settings.weatherLat,
+                                    lon = settings.weatherLon,
+                                    locationName = settings.weatherLocationName,
+                                    forceRefresh = true
+                                )
+                                weatherLoading = false
+                            }
+                        },
+                        onChangeWeatherLocation = { showWeatherLocation = true },
                         onQuickAddReminder = {
                             selectedDate = it
                             showAddReminder = true

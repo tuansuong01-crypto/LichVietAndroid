@@ -19,6 +19,7 @@ import com.lichviet.app.data.*
 import kotlinx.coroutines.launch
 import com.lichviet.app.core.WeatherService
 import com.lichviet.app.core.WeatherLocationOption
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
 import com.lichviet.app.ui.theme.ThemeCatalog
