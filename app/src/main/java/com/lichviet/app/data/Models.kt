@@ -114,7 +114,11 @@ data class AppSettings(
     val autoBackupEnabled: Boolean = true,
     val pinLockEnabled: Boolean = false,
     val pinCode: String = "",
-    val biometricEnabled: Boolean = true
+    val biometricEnabled: Boolean = true,
+    val weatherEnabled: Boolean = true,
+    val weatherLocationName: String = "Xã Vạn An, Nghệ An",
+    val weatherLat: Double = 18.6980,
+    val weatherLon: Double = 105.5040
 )
 
 data class BackupPayload(

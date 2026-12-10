@@ -25,6 +25,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lichviet.app.core.LunarCalendar
+import com.lichviet.app.core.WeatherService
+import com.lichviet.app.core.WeatherInfo
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.LocationOn
 import com.lichviet.app.core.VietnamHolidays
 import com.lichviet.app.data.CalendarType
 import com.lichviet.app.data.DayTask
@@ -34,23 +38,29 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-private enum class CalendarViewMode { DAY, WEEK, MONTH }
+enum class CalendarViewMode { DAY, WEEK, MONTH }
 
 @Composable
 fun CalendarScreen(
     selectedDate: LocalDate,
     onSelectDate: (LocalDate) -> Unit,
+    viewMode: CalendarViewMode,
+    onChangeViewMode: (CalendarViewMode) -> Unit,
     reminders: List<Reminder>,
     dayTasks: List<DayTask>,
     themeSpec: SeasonalThemeSpec,
+    weatherEnabled: Boolean,
+    weatherLocationName: String,
+    weatherInfo: WeatherInfo?,
+    weatherLoading: Boolean,
+    onRefreshWeather: () -> Unit,
+    onChangeWeatherLocation: () -> Unit,
     onQuickAddReminder: (LocalDate) -> Unit,
     onDeleteReminder: (String) -> Unit,
     onAddTask: (LocalDate, String) -> Unit,
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit
 ) {
-    // Mặc định mở ở chế độ xem Tờ lịch Ngày
-    var viewMode by remember { mutableStateOf(CalendarViewMode.DAY) }
     var cursorDate by remember { mutableStateOf(selectedDate) }
     var newTaskText by remember { mutableStateOf("") }
     val today = remember { LocalDate.now() }
@@ -103,19 +113,19 @@ fun CalendarScreen(
                 ) {
                     FilterChip(
                         selected = viewMode == CalendarViewMode.DAY,
-                        onClick = { viewMode = CalendarViewMode.DAY },
+                        onClick = { onChangeViewMode(CalendarViewMode.DAY) },
                         label = { Text("Ngày", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = viewMode == CalendarViewMode.WEEK,
-                        onClick = { viewMode = CalendarViewMode.WEEK },
+                        onClick = { onChangeViewMode(CalendarViewMode.WEEK) },
                         label = { Text("Tuần", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = viewMode == CalendarViewMode.MONTH,
-                        onClick = { viewMode = CalendarViewMode.MONTH },
+                        onClick = { onChangeViewMode(CalendarViewMode.MONTH) },
                         label = { Text("Tháng", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f)
                     )
@@ -263,6 +273,74 @@ fun CalendarScreen(
                                     color = themeSpec.accent,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+
+                        if (weatherEnabled) {
+                            HorizontalDivider(color = Color(0xFFE2E8F0))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                if (weatherInfo != null) {
+                                    val (wIcon, wDesc) = WeatherService.describeWeatherCode(weatherInfo.weatherCode)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "$wIcon ${weatherInfo.temperatureC}°C • $wDesc",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.clickable { onChangeWeatherLocation() }
+                                        ) {
+                                            Icon(
+                                                Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = themeSpec.accent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(Modifier.width(2.dp))
+                                            Text(
+                                                "${weatherInfo.locationName} (${weatherInfo.updatedTimeText})",
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF475569)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onChangeWeatherLocation() }
+                                    ) {
+                                        Text(
+                                            if (weatherLoading) "🌤️ Đang cập nhật thời tiết..." else "🌤️ Chưa tải được thời tiết",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            "📍 $weatherLocationName (chạm để đổi vị trí)",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF64748B)
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = onRefreshWeather,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = "Cập nhật thời tiết",
+                                        tint = themeSpec.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

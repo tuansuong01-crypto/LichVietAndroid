@@ -43,6 +43,7 @@ import com.lichviet.app.ui.dialogs.AddReminderDialog
 import com.lichviet.app.ui.dialogs.SettingsDialog
 import com.lichviet.app.ui.dialogs.ThemePickerDialog
 import com.lichviet.app.ui.screens.CalendarScreen
+import com.lichviet.app.ui.screens.CalendarViewMode
 import com.lichviet.app.ui.screens.CountdownScreen
 import com.lichviet.app.ui.screens.FengShuiScreen
 import com.lichviet.app.ui.screens.PinLockScreen
@@ -96,6 +97,7 @@ fun LichVietAppRoot(
     var isUnlocked by remember { mutableStateOf(!settings.pinLockEnabled || settings.pinCode.length < 4) }
 
     var activeTab by remember { mutableIntStateOf(0) }
+    var calendarViewMode by remember { mutableStateOf(CalendarViewMode.DAY) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var reminders by remember { mutableStateOf(repo.loadReminders()) }
     var countdowns by remember { mutableStateOf(repo.loadCountdowns()) }
@@ -192,98 +194,132 @@ fun LichVietAppRoot(
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
+                val isCompactDayHeader = (activeTab == 0 && calendarViewMode == CalendarViewMode.DAY)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                        .clip(RoundedCornerShape(bottomStart = if (isCompactDayHeader) 18.dp else 24.dp, bottomEnd = if (isCompactDayHeader) 18.dp else 24.dp))
                         .background(Brush.linearGradient(listOf(themeSpec.headerStart, themeSpec.headerEnd)))
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(horizontal = 16.dp, vertical = if (isCompactDayHeader) 8.dp else 14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Column(
-                                modifier = Modifier
-                                    .width(54.dp)
-                                    .height(60.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(themeSpec.accent)
-                                        .padding(vertical = 2.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        LunarCalendar.weekdayVi(today).uppercase(),
-                                        color = Color.White,
-                                        fontSize = 8.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text("%02d".format(today.dayOfMonth), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 19.sp, color = Color(0xFF0F172A))
-                                    Text("THG ${today.monthValue}", fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Lịch Việt Cá Nhân ${themeSpec.motif}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(
-                                    "${LunarCalendar.weekdayVi(today)}, %02d/%02d/%04d".format(today.dayOfMonth, today.monthValue, today.year),
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    fontSize = 12.sp
-                                )
-                                Text(
-                                    "Âm: %02d/%02d năm ${todayCanChi.year}".format(todayLunar.day, todayLunar.month),
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-
-                        Row {
-                            IconButton(onClick = { showThemePicker = true }) {
-                                Icon(Icons.Default.Palette, contentDescription = "Chủ đề", tint = Color.White)
-                            }
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(Icons.Default.Settings, contentDescription = "Cài đặt", tint = Color.White)
-                            }
-                        }
-                    }
-
-                    if (nextHolidayBanner != null) {
-                        val (hol, date, offset) = nextHolidayBanner
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.18f),
-                            modifier = Modifier.fillMaxWidth()
+                    if (isCompactDayHeader) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(hol.icon, fontSize = 18.sp)
-                                Spacer(Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(hol.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                "Lịch Việt Cá Nhân ${themeSpec.motif}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Row {
+                                IconButton(onClick = { showThemePicker = true }) {
+                                    Icon(Icons.Default.Palette, contentDescription = "Chủ đề", tint = Color.White)
+                                }
+                                IconButton(onClick = { showSettings = true }) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Cài đặt", tint = Color.White)
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .height(60.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.White),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(themeSpec.accent)
+                                            .padding(vertical = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            LunarCalendar.weekdayVi(today).uppercase(),
+                                            color = Color.White,
+                                            fontSize = 7.5.sp,
+                                            lineHeight = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("%02d".format(today.dayOfMonth), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 18.sp, color = Color(0xFF0F172A))
+                                            Text("-%02d".format(today.monthValue), fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, color = Color(0xFF334155))
+                                        }
+                                        Text(
+                                            "%02d/%02d AL".format(todayLunar.day, todayLunar.month),
+                                            fontSize = 7.5.sp,
+                                            lineHeight = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFB91C1C)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("Lịch Việt Cá Nhân ${themeSpec.motif}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                     Text(
-                                        if (offset == 0L) "Diễn ra hôm nay" else "Còn $offset ngày nữa (%02d/%02d)".format(date.dayOfMonth, date.monthValue),
-                                        color = Color.White.copy(alpha = 0.85f),
+                                        "${LunarCalendar.weekdayVi(today)}, %02d/%02d/%04d".format(today.dayOfMonth, today.monthValue, today.year),
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        fontSize = 12.sp
+                                    )
+                                    Text(
+                                        "Âm: %02d/%02d năm ${todayCanChi.year}".format(todayLunar.day, todayLunar.month),
+                                        color = Color.White.copy(alpha = 0.8f),
                                         fontSize = 11.sp
                                     )
+                                }
+                            }
+
+                            Row {
+                                IconButton(onClick = { showThemePicker = true }) {
+                                    Icon(Icons.Default.Palette, contentDescription = "Chủ đề", tint = Color.White)
+                                }
+                                IconButton(onClick = { showSettings = true }) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Cài đặt", tint = Color.White)
+                                }
+                            }
+                        }
+
+                        if (nextHolidayBanner != null) {
+                            val (hol, date, offset) = nextHolidayBanner
+                            Spacer(Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(hol.icon, fontSize = 18.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(hol.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(
+                                            if (offset == 0L) "Diễn ra hôm nay" else "Còn $offset ngày nữa (%02d/%02d)".format(date.dayOfMonth, date.monthValue),
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            fontSize = 11.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -330,6 +366,8 @@ fun LichVietAppRoot(
                     0 -> CalendarScreen(
                         selectedDate = selectedDate,
                         onSelectDate = { selectedDate = it },
+                        viewMode = calendarViewMode,
+                        onChangeViewMode = { calendarViewMode = it },
                         reminders = reminders,
                         dayTasks = dayTasks,
                         themeSpec = themeSpec,
@@ -431,6 +469,7 @@ fun LichVietAppRoot(
                     repo.saveSettings(updated)
                     Toast.makeText(context, "Đã lưu cài đặt", Toast.LENGTH_SHORT).show()
                 },
+                onOpenWeatherLocation = { showWeatherLocation = true },
                 onRestoreAutoBackup = {
                     val restored = repo.restoreFromAutoBackup()
                     if (restored != null) {
@@ -447,6 +486,23 @@ fun LichVietAppRoot(
                     }
                 },
                 onDismiss = { showSettings = false }
+            )
+        }
+
+        if (showWeatherLocation) {
+            WeatherLocationDialog(
+                currentName = settings.weatherLocationName,
+                onSelect = { loc ->
+                    settings = settings.copy(
+                        weatherEnabled = true,
+                        weatherLocationName = loc.name,
+                        weatherLat = loc.lat,
+                        weatherLon = loc.lon
+                    )
+                    repo.saveSettings(settings)
+                    Toast.makeText(context, "Đã chọn vị trí: ${loc.name}", Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = { showWeatherLocation = false }
             )
         }
     }

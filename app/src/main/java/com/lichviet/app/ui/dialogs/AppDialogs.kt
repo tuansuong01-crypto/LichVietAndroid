@@ -16,6 +16,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lichviet.app.core.LunarCalendar
 import com.lichviet.app.data.*
+import kotlinx.coroutines.launch
+import com.lichviet.app.core.WeatherService
+import com.lichviet.app.core.WeatherLocationOption
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.LocationOn
 import com.lichviet.app.ui.theme.ThemeCatalog
 import java.time.LocalDate
 
@@ -252,6 +257,7 @@ fun SettingsDialog(
     settings: AppSettings,
     onUpdate: (AppSettings) -> Unit,
     onRestoreAutoBackup: () -> Unit,
+    onOpenWeatherLocation: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var darkMode by remember { mutableStateOf(settings.darkMode) }
@@ -260,6 +266,7 @@ fun SettingsDialog(
     var pinEnabled by remember { mutableStateOf(settings.pinLockEnabled) }
     var pinCode by remember { mutableStateOf(settings.pinCode) }
     var bioEnabled by remember { mutableStateOf(settings.biometricEnabled) }
+    var weatherEnabled by remember { mutableStateOf(settings.weatherEnabled) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -288,6 +295,24 @@ fun SettingsDialog(
 
                 OutlinedButton(onClick = onRestoreAutoBackup, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                     Text("Khôi phục từ bản sao lưu tự động", fontSize = 12.sp)
+                }
+
+                HorizontalDivider()
+
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("🌤️ Hiển thị thời tiết trên tờ lịch", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Switch(checked = weatherEnabled, onCheckedChange = { weatherEnabled = it })
+                }
+                if (weatherEnabled) {
+                    OutlinedButton(
+                        onClick = onOpenWeatherLocation,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Vị trí: ${settings.weatherLocationName}", fontSize = 12.sp, maxLines = 1)
+                    }
                 }
 
                 HorizontalDivider()
@@ -322,12 +347,113 @@ fun SettingsDialog(
                         autoBackupEnabled = autoBackup,
                         pinLockEnabled = safePinEnabled,
                         pinCode = if (safePinEnabled) pinCode else "",
-                        biometricEnabled = bioEnabled
+                        biometricEnabled = bioEnabled,
+                        weatherEnabled = weatherEnabled
                     )
                 )
                 onDismiss()
             }) { Text("Lưu cài đặt") }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Đóng") } }
+    )
+}
+
+
+@Composable
+fun WeatherLocationDialog(
+    currentName: String,
+    onSelect: (WeatherLocationOption) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<WeatherLocationOption>>(emptyList()) }
+    var isSearching by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Chọn vị trí thời tiết", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Đang chọn: $currentName", fontSize = 12.sp, color = Color(0xFF0284C7), fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Nhập tên xã, huyện, tỉnh...", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            if (searchQuery.trim().length >= 2) {
+                                isSearching = true
+                                scope.launch {
+                                    searchResults = WeatherService.searchLocations(searchQuery)
+                                    isSearching = false
+                                }
+                            }
+                        },
+                        enabled = !isSearching
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Tìm", modifier = Modifier.size(18.dp))
+                    }
+                }
+
+                if (isSearching) {
+                    Text("Đang tìm địa điểm...", fontSize = 12.sp, color = Color(0xFF64748B))
+                } else if (searchResults.isNotEmpty()) {
+                    Text("Kết quả tìm kiếm:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569))
+                    searchResults.forEach { loc ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                onSelect(loc)
+                                onDismiss()
+                            }
+                        ) {
+                            Text(
+                                "📍 ${loc.name}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+                Text("Địa điểm phổ biến:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569))
+                WeatherService.PRESET_LOCATIONS.forEach { loc ->
+                    val isCurrent = loc.name == currentName
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onSelect(loc)
+                            onDismiss()
+                        }
+                    ) {
+                        Text(
+                            text = if (isCurrent) "✓ ${loc.name}" else "📍 ${loc.name}",
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Đóng") } }
     )
 }

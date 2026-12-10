@@ -53,10 +53,12 @@ class DynamicDateWidgetProvider : AppWidgetProvider() {
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val today = LocalDate.now()
+            val lunar = LunarCalendar.solarToLunar(today)
             val views = RemoteViews(context.packageName, R.layout.widget_dynamic_date)
             views.setTextViewText(R.id.widgetWeekday, LunarCalendar.weekdayVi(today).uppercase())
             views.setTextViewText(R.id.widgetDay, "%02d".format(today.dayOfMonth))
-            views.setTextViewText(R.id.widgetMonth, "THG ${today.monthValue}")
+            views.setTextViewText(R.id.widgetSolarMonth, "-%02d".format(today.monthValue))
+            views.setTextViewText(R.id.widgetLunar, "%02d/%02d AL".format(lunar.day, lunar.month))
             views.setOnClickPendingIntent(R.id.widgetRoot, WidgetUpdater.launchAppIntent(context))
             manager.updateAppWidget(widgetId, views)
         }
