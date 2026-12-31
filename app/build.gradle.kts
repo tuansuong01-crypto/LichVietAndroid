@@ -11,8 +11,8 @@ android {
         applicationId = "com.lichviet.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.4.0"
+        versionCode = 5
+        versionName = "2.5.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -40,6 +40,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {

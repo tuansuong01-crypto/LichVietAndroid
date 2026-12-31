@@ -42,7 +42,10 @@ import com.lichviet.app.ui.dialogs.AddCountdownDialog
 import com.lichviet.app.ui.dialogs.AddReminderDialog
 import com.lichviet.app.ui.dialogs.SettingsDialog
 import kotlinx.coroutines.launch
+import com.lichviet.app.ui.dialogs.UpdateAvailableDialog
 import com.lichviet.app.ui.dialogs.WeatherLocationDialog
+import com.lichviet.app.core.AppUpdater
+import com.lichviet.app.core.UpdateInfo
 import com.lichviet.app.core.WeatherService
 import com.lichviet.app.core.WeatherInfo
 import com.lichviet.app.ui.dialogs.ThemePickerDialog
@@ -115,6 +118,10 @@ fun LichVietAppRoot(
     var showWeatherLocation by remember { mutableStateOf(false) }
     var weatherInfo by remember { mutableStateOf<WeatherInfo?>(null) }
     var weatherLoading by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableIntStateOf(0) }
+    var updateStatusText by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(settings.weatherEnabled, settings.weatherLat, settings.weatherLon, settings.weatherLocationName) {
@@ -148,6 +155,7 @@ fun LichVietAppRoot(
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         LockScreenCalendarHelper.update(context)
+        availableUpdate = AppUpdater.checkForUpdate()
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -523,6 +531,20 @@ fun LichVietAppRoot(
                     LockScreenCalendarHelper.update(context)
                     Toast.makeText(context, "Đã cập nhật tờ lịch màn hình khóa", Toast.LENGTH_SHORT).show()
                 },
+                onCheckUpdate = {
+                    coroutineScope.launch {
+                        Toast.makeText(context, "Đang kiểm tra bản mới trên GitHub...", Toast.LENGTH_SHORT).show()
+                        val found = AppUpdater.checkForUpdate()
+                        if (found != null) {
+                            availableUpdate = found
+                            updateStatusText = ""
+                            downloadProgress = 0
+                            showSettings = false
+                        } else {
+                            Toast.makeText(context, "Bạn đang dùng bản mới nhất (v${AppUpdater.currentVersion()})", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 onRestoreAutoBackup = {
                     val restored = repo.restoreFromAutoBackup()
                     if (restored != null) {
@@ -556,6 +578,37 @@ fun LichVietAppRoot(
                     Toast.makeText(context, "Đã chọn vị trí: ${loc.name}", Toast.LENGTH_SHORT).show()
                 },
                 onDismiss = { showWeatherLocation = false }
+            )
+        }
+
+        availableUpdate?.let { info ->
+            UpdateAvailableDialog(
+                updateInfo = info,
+                isDownloading = isDownloadingUpdate,
+                downloadProgress = downloadProgress,
+                statusText = updateStatusText,
+                onStartDownload = {
+                    coroutineScope.launch {
+                        isDownloadingUpdate = true
+                        downloadProgress = 0
+                        updateStatusText = ""
+                        val file = AppUpdater.downloadApk(context, info) { pct ->
+                            downloadProgress = pct
+                        }
+                        isDownloadingUpdate = false
+                        if (file != null) {
+                            val started = AppUpdater.installApk(context, file)
+                            updateStatusText = if (started) {
+                                "Đã tải xong! Hãy bấm 'Cập nhật' trên màn hình cài đặt."
+                            } else {
+                                "Hãy bật quyền 'Cài đặt ứng dụng không xác định' rồi bấm lại 'Tải & Cập nhật'."
+                            }
+                        } else {
+                            updateStatusText = "Không tải được file APK. Vui lòng kiểm tra mạng và thử lại."
+                        }
+                    }
+                },
+                onDismiss = { availableUpdate = null }
             )
         }
     }

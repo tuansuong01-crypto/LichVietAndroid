@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.sp
 import com.lichviet.app.core.LunarCalendar
 import com.lichviet.app.data.*
 import kotlinx.coroutines.launch
+import com.lichviet.app.core.AppUpdater
+import com.lichviet.app.core.UpdateInfo
 import com.lichviet.app.core.WeatherService
 import com.lichviet.app.core.WeatherLocationOption
 import androidx.compose.material.icons.Icons
@@ -260,6 +262,7 @@ fun SettingsDialog(
     onRestoreAutoBackup: () -> Unit,
     onOpenWeatherLocation: () -> Unit,
     onRefreshLockScreen: () -> Unit,
+    onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var darkMode by remember { mutableStateOf(settings.darkMode) }
@@ -361,7 +364,14 @@ fun SettingsDialog(
                 }
 
                 HorizontalDivider()
-                Text("Lịch Việt Cá Nhân • Phiên bản v2.4.0", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                OutlinedButton(
+                    onClick = onCheckUpdate,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("🔄 Kiểm tra cập nhật (GitHub)", fontSize = 12.sp)
+                }
+                Text("Lịch Việt Cá Nhân • Phiên bản v2.5.0", fontSize = 11.sp, color = Color(0xFF94A3B8))
             }
         },
         confirmButton = {
@@ -483,5 +493,67 @@ fun WeatherLocationDialog(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Đóng") } }
+    )
+}
+
+
+@Composable
+fun UpdateAvailableDialog(
+    updateInfo: UpdateInfo,
+    isDownloading: Boolean,
+    downloadProgress: Int,
+    statusText: String,
+    onStartDownload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isDownloading) onDismiss() },
+        title = { Text("Có bản cập nhật mới v${updateInfo.versionName}", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Phiên bản hiện tại: v${AppUpdater.currentVersion()}  →  Mới: v${updateInfo.versionName}",
+                    fontSize = 12.sp,
+                    color = Color(0xFF0284C7),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        updateInfo.releaseNotes,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+                if (isDownloading) {
+                    LinearProgressIndicator(
+                        progress = { downloadProgress / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Đang tải về... $downloadProgress%", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                } else if (statusText.isNotEmpty()) {
+                    Text(statusText, fontSize = 12.sp, color = Color(0xFF475569))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onStartDownload,
+                enabled = !isDownloading
+            ) {
+                Text(if (isDownloading) "Đang tải..." else "Tải & Cập nhật")
+            }
+        },
+        dismissButton = {
+            if (!isDownloading) {
+                TextButton(onClick = onDismiss) { Text("Để sau") }
+            }
+        }
     )
 }

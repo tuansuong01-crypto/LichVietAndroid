@@ -1,5 +1,11 @@
 # CHANGELOG - Lịch Việt Cá Nhân (LichVietAndroid)
 
+## v2.5.0 (versionCode: 5) - 2026-12-31
+- **Mới**: Tích hợp **tự động kiểm tra, thông báo và tải về cập nhật trực tiếp từ GitHub Releases** (`AppUpdater.kt`, `UpdateAvailableDialog`, `FileProvider`, quyền `REQUEST_INSTALL_PACKAGES`).
+- Cập nhật workflow `.github/workflows/build-apk.yml` tự động đọc `versionName`, phát hành **GitHub Release** kèm file APK theo phiên bản (`LichVietCaNhan-v<ver>.apk`), và tự động khôi phục chữ ký cố định nếu cấu hình Secret `DEBUG_KEYSTORE_BASE64`.
+- Tự kiểm tra bản mới khi mở app và qua `DailyNotificationWorker` chạy nền; thêm nút **Kiểm tra cập nhật (GitHub)** trong phần **Cài đặt**.
+- Bật `buildConfig = true` và cập nhật nhãn phiên bản `v2.5.0`.
+
 ## v2.4.0 (versionCode: 4) - 2026-12-31
 - **Mới**: Thêm **3 nút lật tờ lịch bằng tay** (`◀ Trước`, `Hôm nay`, `Sau ▶`) ngay trên tờ lịch mở rộng ở màn hình khóa.
 - Bấm lật ngày trực tiếp trên màn hình khóa qua `BroadcastReceiver` nội bộ (không cần mở khóa máy), hiển thị nhãn độ lệch ngày (`+1n`, `-2n`) khi đang xem ngày khác và tự động quay về hôm nay khi sang 00:00 ngày mới hoặc khi bấm `Về hôm nay`.

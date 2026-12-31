@@ -3,6 +3,7 @@ package com.lichviet.app.notification
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.lichviet.app.core.AppUpdater
 import com.lichviet.app.core.VietnamHolidays
 import com.lichviet.app.data.ReminderRepository
 import com.lichviet.app.widget.WidgetUpdater
@@ -52,6 +53,17 @@ class DailyNotificationWorker(
                 "Nhắc trước sự kiện sắp tới",
                 text,
                 isAlarm = advanceRems.any { it.isImportantAlarm }
+            )
+        }
+        // 4. Check for app update on GitHub Releases
+        val update = AppUpdater.checkForUpdate()
+        if (update != null) {
+            NotificationHelper.showNotification(
+                applicationContext,
+                1005,
+                "Có bản cập nhật mới v${update.versionName}",
+                "Chạm để mở ứng dụng và tải về cập nhật trực tiếp.",
+                isAlarm = false
             )
         }
         return Result.success()
