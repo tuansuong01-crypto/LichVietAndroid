@@ -1,5 +1,9 @@
 # CHANGELOG - Lịch Việt Cá Nhân (LichVietAndroid)
 
+## v2.5.3 (versionCode: 8) - 2026-12-31
+- **Sửa lỗi**: Gỡ bỏ cờ `.setSilent(true)` trên thông báo tờ lịch màn hình khóa (`LockScreenCalendarHelper.kt`) — nguyên nhân khiến OxygenOS/ColorOS tự động đẩy thông báo vào nhóm *Im lặng (chỉ hiển thị trong ngăn thông báo)* và ẩn khỏi màn hình khóa dù đã bật quyền **Màn hình khóa**.
+- Vẫn giữ tắt chuông và rung ở cấu hình kênh thông báo (`setSound(null, null)`, `enableVibration(false)`).
+
 ## v2.5.2 (versionCode: 7) - 2026-12-31
 - **Cải tiến**: Nâng cấp `AppUpdater.kt` trả về `UpdateCheckResult` chi tiết khi bấm **Kiểm tra cập nhật (GitHub)** trong Cài đặt.
 - Hiển thị rõ số phiên bản đang cài vs. phiên bản mới nhất trên GitHub, hoặc báo đúng mã lỗi (`HTTP 404` repo Private, `HTTP 403` vượt giới hạn API, lỗi mạng, thiếu file APK) thay vì im lặng báo đã mới nhất.

@@ -232,7 +232,6 @@ object LockScreenCalendarHelper {
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setSilent(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
