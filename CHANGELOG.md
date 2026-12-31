@@ -1,5 +1,9 @@
 # CHANGELOG - Lịch Việt Cá Nhân (LichVietAndroid)
 
+## v2.5.2 (versionCode: 7) - 2026-12-31
+- **Cải tiến**: Nâng cấp `AppUpdater.kt` trả về `UpdateCheckResult` chi tiết khi bấm **Kiểm tra cập nhật (GitHub)** trong Cài đặt.
+- Hiển thị rõ số phiên bản đang cài vs. phiên bản mới nhất trên GitHub, hoặc báo đúng mã lỗi (`HTTP 404` repo Private, `HTTP 403` vượt giới hạn API, lỗi mạng, thiếu file APK) thay vì im lặng báo đã mới nhất.
+
 ## v2.5.1 (versionCode: 6) - 2026-12-31
 - **Sửa lỗi**: Khắc phục tình trạng **tờ lịch không hiển thị trên màn hình khóa** trên Android 14/15 (đặc biệt OnePlus/OxygenOS, ColorOS, Samsung).
 - Đổi kênh thông báo màn hình khóa sang ID mới `lich_viet_lockscreen_calendar_v2` với mức `IMPORTANCE_DEFAULT` + `setSilent(true)` (không tiếng, không rung) và tự xóa kênh `IMPORTANCE_LOW` cũ.

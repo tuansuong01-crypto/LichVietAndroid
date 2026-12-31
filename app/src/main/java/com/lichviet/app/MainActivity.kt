@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import com.lichviet.app.ui.dialogs.UpdateAvailableDialog
 import com.lichviet.app.ui.dialogs.WeatherLocationDialog
 import com.lichviet.app.core.AppUpdater
+import com.lichviet.app.core.UpdateCheckResult
 import com.lichviet.app.core.UpdateInfo
 import com.lichviet.app.core.WeatherService
 import com.lichviet.app.core.WeatherInfo
@@ -534,14 +535,27 @@ fun LichVietAppRoot(
                 onCheckUpdate = {
                     coroutineScope.launch {
                         Toast.makeText(context, "Đang kiểm tra bản mới trên GitHub...", Toast.LENGTH_SHORT).show()
-                        val found = AppUpdater.checkForUpdate()
-                        if (found != null) {
-                            availableUpdate = found
-                            updateStatusText = ""
-                            downloadProgress = 0
-                            showSettings = false
-                        } else {
-                            Toast.makeText(context, "Bạn đang dùng bản mới nhất (v${AppUpdater.currentVersion()})", Toast.LENGTH_SHORT).show()
+                        when (val res = AppUpdater.checkForUpdateDetailed()) {
+                            is UpdateCheckResult.Available -> {
+                                availableUpdate = res.info
+                                updateStatusText = ""
+                                downloadProgress = 0
+                                showSettings = false
+                            }
+                            is UpdateCheckResult.UpToDate -> {
+                                Toast.makeText(
+                                    context,
+                                    "Đang là bản mới nhất (máy: v${res.currentVersion}, GitHub: v${res.latestVersion})",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            is UpdateCheckResult.Error -> {
+                                Toast.makeText(
+                                    context,
+                                    "Lỗi kiểm tra cập nhật: ${res.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 },

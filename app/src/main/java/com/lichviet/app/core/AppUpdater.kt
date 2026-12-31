@@ -24,6 +24,12 @@ data class UpdateInfo(
     val apkSizeBytes: Long
 )
 
+sealed class UpdateCheckResult {
+    data class Available(val info: UpdateInfo) : UpdateCheckResult()
+    data class UpToDate(val currentVersion: String, val latestVersion: String) : UpdateCheckResult()
+    data class Error(val message: String) : UpdateCheckResult()
+}
+
 object AppUpdater {
     const val REPO_OWNER = "tuansuong01-crypto"
     const val REPO_NAME = "LichVietAndroid"
@@ -50,8 +56,12 @@ object AppUpdater {
         return 0
     }
 
-    suspend fun checkForUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
-        runCatching {
+    suspend fun checkForUpdate(): UpdateInfo? {
+        return (checkForUpdateDetailed() as? UpdateCheckResult.Available)?.info
+    }
+
+    suspend fun checkForUpdateDetailed(): UpdateCheckResult = withContext(Dispatchers.IO) {
+        try {
             val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
@@ -59,19 +69,32 @@ object AppUpdater {
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "LichVietAndroid/${BuildConfig.VERSION_NAME}")
             }
-            if (conn.responseCode != 200) return@runCatching null
+            val code = conn.responseCode
+            if (code != 200) {
+                conn.disconnect()
+                val hint = when (code) {
+                    404 -> "HTTP 404 (repo đang Private hoặc chưa có Release)"
+                    403 -> "HTTP 403 (vượt giới hạn GitHub API, thử lại sau)"
+                    else -> "HTTP $code"
+                }
+                return@withContext UpdateCheckResult.Error(hint)
+            }
 
             val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
             val json = JSONObject(body)
             val tagName = json.optString("tag_name", "").trim()
-            if (tagName.isEmpty()) return@runCatching null
+            if (tagName.isEmpty()) {
+                return@withContext UpdateCheckResult.Error("Không đọc được tag_name từ GitHub")
+            }
 
             val remoteVersion = tagName.removePrefix("v").removePrefix("V")
             if (compareVersions(remoteVersion, BuildConfig.VERSION_NAME) <= 0) {
-                return@runCatching null
+                return@withContext UpdateCheckResult.UpToDate(BuildConfig.VERSION_NAME, remoteVersion)
             }
 
-            val assets = json.optJSONArray("assets") ?: return@runCatching null
+            val assets = json.optJSONArray("assets")
+                ?: return@withContext UpdateCheckResult.Error("Release $tagName chưa có file APK")
             var apkUrl = ""
             var apkName = "LichVietCaNhan-v$remoteVersion.apk"
             var apkSize = 0L
@@ -85,17 +108,23 @@ object AppUpdater {
                     break
                 }
             }
-            if (apkUrl.isEmpty()) return@runCatching null
+            if (apkUrl.isEmpty()) {
+                return@withContext UpdateCheckResult.Error("Release $tagName không có file .apk")
+            }
 
-            UpdateInfo(
-                versionName = remoteVersion,
-                tagName = tagName,
-                releaseNotes = json.optString("body", "").ifBlank { "Bản cập nhật mới sẵn sàng cài đặt." },
-                downloadUrl = apkUrl,
-                apkFileName = apkName,
-                apkSizeBytes = apkSize
+            UpdateCheckResult.Available(
+                UpdateInfo(
+                    versionName = remoteVersion,
+                    tagName = tagName,
+                    releaseNotes = json.optString("body", "").ifBlank { "Bản cập nhật mới sẵn sàng cài đặt." },
+                    downloadUrl = apkUrl,
+                    apkFileName = apkName,
+                    apkSizeBytes = apkSize
+                )
             )
-        }.getOrNull()
+        } catch (e: Exception) {
+            UpdateCheckResult.Error(e.localizedMessage ?: e.javaClass.simpleName)
+        }
     }
 
     suspend fun downloadApk(
