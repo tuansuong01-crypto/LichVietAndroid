@@ -73,5 +73,20 @@
                 android:resource="@xml/month_overview_widget_info" />
         </receiver>
 
+        <!-- Receiver: Auto-flip Lock Screen Calendar on date/time change or boot -->
+        <receiver
+            android:name=".notification.LockScreenCalendarReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.lichviet.app.LOCK_CAL_PREV" />
+                <action android:name="com.lichviet.app.LOCK_CAL_TODAY" />
+                <action android:name="com.lichviet.app.LOCK_CAL_NEXT" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 </manifest>

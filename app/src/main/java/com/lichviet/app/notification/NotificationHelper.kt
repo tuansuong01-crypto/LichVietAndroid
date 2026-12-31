@@ -19,6 +19,7 @@ import com.lichviet.app.R
 object NotificationHelper {
     const val CHANNEL_NORMAL = "lich_viet_events_channel"
     const val CHANNEL_ALARM = "lich_viet_important_alarm_channel"
+    const val CHANNEL_LOCKSCREEN = "lich_viet_lockscreen_calendar_channel"
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -49,8 +50,21 @@ object NotificationHelper {
             vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 800)
         }
 
+        val lockScreenChannel = NotificationChannel(
+            CHANNEL_LOCKSCREEN,
+            "Tờ lịch ngày trên màn hình khóa",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Hiển thị tờ lịch Dương/Âm, Tiết khí và thời tiết trên màn hình khóa (không phát tiếng)"
+            setShowBadge(false)
+            enableVibration(false)
+            setSound(null, null)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
         manager.createNotificationChannel(normalChannel)
         manager.createNotificationChannel(alarmChannel)
+        manager.createNotificationChannel(lockScreenChannel)
     }
 
     fun showNotification(

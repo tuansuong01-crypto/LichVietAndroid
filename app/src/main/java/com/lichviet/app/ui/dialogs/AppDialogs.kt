@@ -259,6 +259,7 @@ fun SettingsDialog(
     onUpdate: (AppSettings) -> Unit,
     onRestoreAutoBackup: () -> Unit,
     onOpenWeatherLocation: () -> Unit,
+    onRefreshLockScreen: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var darkMode by remember { mutableStateOf(settings.darkMode) }
@@ -268,6 +269,7 @@ fun SettingsDialog(
     var pinCode by remember { mutableStateOf(settings.pinCode) }
     var bioEnabled by remember { mutableStateOf(settings.biometricEnabled) }
     var weatherEnabled by remember { mutableStateOf(settings.weatherEnabled) }
+    var lockScreenEnabled by remember { mutableStateOf(settings.lockScreenCalendarEnabled) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -319,6 +321,27 @@ fun SettingsDialog(
                 HorizontalDivider()
 
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("📱 Tờ lịch trên màn hình khóa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Switch(checked = lockScreenEnabled, onCheckedChange = { lockScreenEnabled = it })
+                }
+                if (lockScreenEnabled) {
+                    OutlinedButton(
+                        onClick = onRefreshLockScreen,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Cập nhật tờ lịch màn hình khóa ngay", fontSize = 12.sp)
+                    }
+                    Text(
+                        "Mẹo: Vào Cài đặt máy → Thông báo → Màn hình khóa → bật 'Hiển thị nội dung đầy đủ' nếu bị ẩn.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+
+                HorizontalDivider()
+
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("🔒 Khóa ứng dụng bằng PIN", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Switch(checked = pinEnabled, onCheckedChange = { pinEnabled = it })
                 }
@@ -336,6 +359,9 @@ fun SettingsDialog(
                         Switch(checked = bioEnabled, onCheckedChange = { bioEnabled = it })
                     }
                 }
+
+                HorizontalDivider()
+                Text("Lịch Việt Cá Nhân • Phiên bản v2.4.0", fontSize = 11.sp, color = Color(0xFF94A3B8))
             }
         },
         confirmButton = {
@@ -349,7 +375,8 @@ fun SettingsDialog(
                         pinLockEnabled = safePinEnabled,
                         pinCode = if (safePinEnabled) pinCode else "",
                         biometricEnabled = bioEnabled,
-                        weatherEnabled = weatherEnabled
+                        weatherEnabled = weatherEnabled,
+                        lockScreenCalendarEnabled = lockScreenEnabled
                     )
                 )
                 onDismiss()

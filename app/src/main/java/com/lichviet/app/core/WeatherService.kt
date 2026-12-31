@@ -60,6 +60,19 @@ object WeatherService {
         else -> "🌡️" to "Thời tiết"
     }
 
+    fun getCachedWeather(
+        context: Context,
+        lat: Double,
+        lon: Double,
+        locationName: String
+    ): WeatherInfo? {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val cacheKey = String.format(Locale.US, "%.4f_%.4f", lat, lon)
+        val cachedJson = prefs.getString("json_$cacheKey", null) ?: return null
+        val cachedAt = prefs.getLong("ts_$cacheKey", 0L)
+        return parseWeatherJson(cachedJson, locationName, cachedAt, isFromCache = true)
+    }
+
     suspend fun fetchCurrentWeather(
         context: Context,
         lat: Double,

@@ -55,6 +55,7 @@ import com.lichviet.app.ui.screens.RemindersScreen
 import com.lichviet.app.ui.screens.ToolsScreen
 import com.lichviet.app.ui.theme.LichVietTheme
 import com.lichviet.app.ui.theme.ThemeCatalog
+import com.lichviet.app.notification.LockScreenCalendarHelper
 import com.lichviet.app.widget.WidgetUpdater
 import java.time.LocalDate
 
@@ -127,8 +128,10 @@ fun LichVietAppRoot(
                 forceRefresh = false
             )
             weatherLoading = false
+            LockScreenCalendarHelper.update(context)
         } else {
             weatherInfo = null
+            LockScreenCalendarHelper.update(context)
         }
     }
 
@@ -137,11 +140,14 @@ fun LichVietAppRoot(
     val todayLunar = remember(today) { LunarCalendar.solarToLunar(today) }
     val todayCanChi = remember(today, todayLunar) { LunarCalendar.getCanChi(today, todayLunar) }
 
-    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) LockScreenCalendarHelper.update(context)
+    }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        LockScreenCalendarHelper.update(context)
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -509,9 +515,14 @@ fun LichVietAppRoot(
                 onUpdate = { updated ->
                     settings = updated
                     repo.saveSettings(updated)
+                    LockScreenCalendarHelper.update(context)
                     Toast.makeText(context, "Đã lưu cài đặt", Toast.LENGTH_SHORT).show()
                 },
                 onOpenWeatherLocation = { showWeatherLocation = true },
+                onRefreshLockScreen = {
+                    LockScreenCalendarHelper.update(context)
+                    Toast.makeText(context, "Đã cập nhật tờ lịch màn hình khóa", Toast.LENGTH_SHORT).show()
+                },
                 onRestoreAutoBackup = {
                     val restored = repo.restoreFromAutoBackup()
                     if (restored != null) {

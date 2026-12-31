@@ -19,6 +19,7 @@ class DailyNotificationWorker(
         val allReminders = repo.loadReminders()
 
         WidgetUpdater.updateAll(applicationContext)
+        LockScreenCalendarHelper.update(applicationContext)
 
         // 1. Holidays today
         val holidays = VietnamHolidays.getHolidaysForDate(today)

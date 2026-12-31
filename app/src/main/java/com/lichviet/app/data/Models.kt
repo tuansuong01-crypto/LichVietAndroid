@@ -118,7 +118,8 @@ data class AppSettings(
     val weatherEnabled: Boolean = true,
     val weatherLocationName: String = "Xã Vạn An, Nghệ An",
     val weatherLat: Double = 18.6980,
-    val weatherLon: Double = 105.5040
+    val weatherLon: Double = 105.5040,
+    val lockScreenCalendarEnabled: Boolean = true
 )
 
 data class BackupPayload(
