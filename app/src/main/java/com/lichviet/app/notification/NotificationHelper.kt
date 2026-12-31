@@ -19,7 +19,7 @@ import com.lichviet.app.R
 object NotificationHelper {
     const val CHANNEL_NORMAL = "lich_viet_events_channel"
     const val CHANNEL_ALARM = "lich_viet_important_alarm_channel"
-    const val CHANNEL_LOCKSCREEN = "lich_viet_lockscreen_calendar_channel"
+    const val CHANNEL_LOCKSCREEN = "lich_viet_lockscreen_calendar_v2"
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -50,10 +50,13 @@ object NotificationHelper {
             vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 800)
         }
 
+        // Delete old IMPORTANCE_LOW channel that OxygenOS/Android 14+ hides on lock screen
+        runCatching { manager.deleteNotificationChannel("lich_viet_lockscreen_calendar_channel") }
+
         val lockScreenChannel = NotificationChannel(
             CHANNEL_LOCKSCREEN,
             "Tờ lịch ngày trên màn hình khóa",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Hiển thị tờ lịch Dương/Âm, Tiết khí và thời tiết trên màn hình khóa (không phát tiếng)"
             setShowBadge(false)

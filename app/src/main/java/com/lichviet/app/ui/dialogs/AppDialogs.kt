@@ -371,7 +371,7 @@ fun SettingsDialog(
                 ) {
                     Text("🔄 Kiểm tra cập nhật (GitHub)", fontSize = 12.sp)
                 }
-                Text("Lịch Việt Cá Nhân • Phiên bản v2.5.0", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                Text("Lịch Việt Cá Nhân • Phiên bản v2.5.1", fontSize = 11.sp, color = Color(0xFF94A3B8))
             }
         },
         confirmButton = {
